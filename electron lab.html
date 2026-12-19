@@ -1,0 +1,355 @@
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#030712">
+<title>Electron 3D Laboratory</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#030712;color:white;
+ font-family:Arial,sans-serif;
+}
+header{
+ text-align:center;padding:13px;
+ background:#09152b;
+}
+h2{color:#50dfff;margin:4px}
+.subtitle{color:#9db7d0;font-size:11px}
+
+.model{
+ position:sticky;top:0;z-index:5;
+ height:43vh;min-height:260px;
+ background:radial-gradient(ellipse,#102747,#030712 75%);
+ border-bottom:1px solid #155071;
+}
+canvas{width:100%;height:100%;display:block}
+.model-status{
+ position:absolute;top:9px;left:12px;
+ color:#66dfff;font-size:11px;
+}
+
+.info{
+ display:grid;grid-template-columns:repeat(3,1fr);
+ gap:7px;padding:10px;background:#071224;
+}
+.info div{
+ text-align:center;background:#10243c;
+ padding:10px 2px;border-radius:9px;font-size:12px;
+}
+strong{display:block;font-size:20px;margin:5px}
+
+.controls{padding:12px 14px 45px}
+.panel{
+ background:#0c172b;border:1px solid #17446a;
+ padding:14px;border-radius:14px;margin-bottom:12px;
+}
+h3{color:#5bdfff;margin-top:0}
+label{display:block;color:#a9dcf2;margin:15px 0 7px}
+input{width:100%;accent-color:#00cfff}
+button{
+ background:#087eae;color:white;border:0;
+ padding:11px;border-radius:9px;
+ margin:4px;font-weight:bold;font-size:13px;
+}
+.buttons{display:flex;flex-wrap:wrap;gap:5px}
+.buttons button{flex:1;min-width:105px}
+#details{
+ background:#10243c;padding:12px;border-radius:10px;
+ color:#7fe6ff;min-height:45px;margin-top:12px;
+ font-size:13px;
+}
+footer{text-align:center;color:#7a91a8;padding:20px}
+</style>
+</head>
+
+<body>
+
+<header>
+<h2>⚛ ELECTRON LABORATORY</h2>
+<div class="subtitle">INTERACTIVE 3D ATOMIC STRUCTURE</div>
+</header>
+
+<section class="model">
+<div class="model-status">● LIVE 3D MODEL</div>
+<canvas id="atom"></canvas>
+</section>
+
+<div class="info">
+<div>🔴 PROTON<strong>8</strong></div>
+<div>⚪ NEUTRON<strong>8</strong></div>
+<div>🔵 ELECTRON<strong id="ecount">8</strong></div>
+</div>
+
+<main class="controls">
+
+<div class="panel">
+<h3>⚙️ MODEL CONTROL</h3>
+
+<label>Electron সংখ্যা</label>
+<input type="range" id="electrons" min="1" max="18" value="8">
+
+<label>Animation Speed</label>
+<input type="range" id="speed" min="0" max="10" value="5">
+
+<label>Zoom In / Out</label>
+<input type="range" id="zoom" min="60" max="150" value="100">
+
+<label>Orbit Size</label>
+<input type="range" id="orbit" min="70" max="150" value="100">
+
+<div class="buttons">
+<button id="play">❚❚ Pause</button>
+<button id="rotate">🌐 Rotation ON</button>
+<button id="labels">🏷 Labels ON</button>
+<button id="reset">↻ Reset All</button>
+<button id="fullscreen">⛶ Fullscreen</button>
+</div>
+</div>
+
+<div class="panel">
+<h3>🔬 PARTICLE INFORMATION</h3>
+<div id="details">
+Electron বা নিউক্লিয়াসে ক্লিক করে বিস্তারিত জানো।
+</div>
+</div>
+
+<div class="panel">
+<h3>📚 ATOMIC FACTS</h3>
+<p>🔴 Proton: ধনাত্মক চার্জযুক্ত কণা।</p>
+<p>⚪ Neutron: চার্জ নিরপেক্ষ কণা।</p>
+<p>🔵 Electron: ঋণাত্মক চার্জযুক্ত কণা।</p>
+<p>⚛ Nucleus: পরমাণুর কেন্দ্রীয় অংশ।</p>
+</div>
+
+<div class="panel">
+<h3>🧪 ATOMIC INFORMATION</h3>
+<p>Atomic Number: 8</p>
+<p>Element: Oxygen (অক্সিজেন)</p>
+<p>Symbol: O</p>
+<p>Mass Number: 16</p>
+<p>Electron Charge: Negative (-)</p>
+</div>
+
+</main>
+
+<footer>
+⚛ ELECTRON LABORATORY<br>
+LEARN SCIENCE • EXPLORE ATOMS
+</footer>
+
+<script>
+const canvas=document.getElementById("atom");
+const ctx=canvas.getContext("2d");
+
+let W=0,H=0,angle=0;
+let playing=true,rotation=true,showLabels=true;
+let speed=5,zoom=1,orbitScale=1,electrons=8;
+let positions=[];
+let nucleus={x:0,y:0,r:35};
+
+function resize(){
+ const d=window.devicePixelRatio||1;
+ W=canvas.clientWidth;
+ H=canvas.clientHeight;
+ canvas.width=W*d;
+ canvas.height=H*d;
+ ctx.setTransform(d,0,0,d,0,0);
+}
+window.addEventListener("resize",resize);
+resize();
+
+function sphere(x,y,r,color){
+ const g=ctx.createRadialGradient(
+ x-r*.35,y-r*.4,1,x,y,r
+ );
+ g.addColorStop(0,"white");
+ g.addColorStop(.3,color);
+ g.addColorStop(1,"#071020");
+
+ ctx.save();
+ ctx.shadowBlur=15;
+ ctx.shadowColor=color;
+ ctx.beginPath();
+ ctx.arc(x,y,r,0,Math.PI*2);
+ ctx.fillStyle=g;
+ ctx.fill();
+ ctx.restore();
+}
+
+function draw(){
+ ctx.clearRect(0,0,W,H);
+
+ const cx=W/2,cy=H/2;
+ const R=Math.min(W*.32,115)*zoom*orbitScale;
+
+ positions=[];
+
+ // Electron orbits
+ for(let k=0;k<3;k++){
+  let radius=R*(.65+k*.22);
+  let tilt=k*1.05+(rotation?angle*.12:0);
+
+  ctx.save();
+  ctx.translate(cx,cy);
+  ctx.rotate(tilt);
+  ctx.beginPath();
+  ctx.ellipse(0,0,radius,radius*.48,0,0,Math.PI*2);
+  ctx.strokeStyle="rgba(0,190,255,.5)";
+  ctx.lineWidth=1.5;
+  ctx.shadowBlur=9;
+  ctx.shadowColor="#00cfff";
+  ctx.stroke();
+  ctx.restore();
+
+  let count=Math.ceil(electrons/3);
+
+  for(let j=0;j<count;j++){
+   let index=k*count+j;
+   if(index>=electrons)break;
+
+   let a=angle*(1+k*.18)+j*2*Math.PI/count;
+   let x=Math.cos(a)*radius;
+   let y=Math.sin(a)*radius*.48;
+
+   let px=cx+x*Math.cos(tilt)-y*Math.sin(tilt);
+   let py=cy+x*Math.sin(tilt)+y*Math.cos(tilt);
+
+   positions.push({x:px,y:py});
+
+   sphere(px,py,7,"#00cfff");
+
+   if(showLabels&&index===0){
+    ctx.fillStyle="#6eeaff";
+    ctx.font="12px Arial";
+    ctx.fillText("Electron",px+10,py-10);
+   }
+  }
+ }
+
+ // Nucleus: protons and neutrons
+ for(let i=0;i<16;i++){
+  let a=i*2.399+(rotation?angle*.08:0);
+  let r=i%3===0?12:23;
+
+  sphere(
+   cx+Math.cos(a)*r,
+   cy+Math.sin(a)*r*.8,
+   10,
+   i%2===0?"#ff4545":"#aebdce"
+  );
+ }
+
+ nucleus={x:cx,y:cy,r:35};
+
+ if(showLabels){
+  ctx.textAlign="center";
+  ctx.font="bold 12px Arial";
+  ctx.fillStyle="#ff9999";
+  ctx.fillText("NUCLEUS",cx,cy+52);
+ }
+
+ document.getElementById("ecount").textContent=electrons;
+
+ if(playing&&rotation)angle+=speed*.008;
+
+ requestAnimationFrame(draw);
+}
+
+// Click to identify particles
+canvas.addEventListener("click",e=>{
+ const rect=canvas.getBoundingClientRect();
+ const x=e.clientX-rect.left;
+ const y=e.clientY-rect.top;
+
+ if(Math.hypot(x-nucleus.x,y-nucleus.y)<nucleus.r+10){
+  info("⚛ Nucleus: পরমাণুর কেন্দ্রীয় অংশ। এখানে Proton ও Neutron থাকে।");
+  return;
+ }
+
+ const p=positions.find(p=>Math.hypot(x-p.x,y-p.y)<18);
+
+ if(p){
+  info("🔵 Electron: ঋণাত্মক বৈদ্যুতিক চার্জযুক্ত কণা।");
+ }else{
+  info("কোনো কণা নির্বাচন করা হয়নি।");
+ }
+});
+
+function info(t){
+ document.getElementById("details").textContent=t;
+}
+
+// Controls
+document.getElementById("electrons").oninput=e=>{
+ electrons=+e.target.value;
+};
+
+document.getElementById("speed").oninput=e=>{
+ speed=+e.target.value;
+};
+
+document.getElementById("zoom").oninput=e=>{
+ zoom=+e.target.value/100;
+};
+
+document.getElementById("orbit").oninput=e=>{
+ orbitScale=+e.target.value/100;
+};
+
+document.getElementById("play").onclick=()=>{
+ playing=!playing;
+ document.getElementById("play").textContent=
+ playing?"❚❚ Pause":"▶ Play";
+};
+
+document.getElementById("rotate").onclick=()=>{
+ rotation=!rotation;
+ document.getElementById("rotate").textContent=
+ rotation?"🌐 Rotation ON":"🌐 Rotation OFF";
+};
+
+document.getElementById("labels").onclick=()=>{
+ showLabels=!showLabels;
+ document.getElementById("labels").textContent=
+ showLabels?"🏷 Labels ON":"🏷 Labels OFF";
+};
+
+document.getElementById("reset").onclick=()=>{
+ electrons=8;
+ speed=5;
+ zoom=1;
+ orbitScale=1;
+ playing=true;
+ rotation=true;
+ showLabels=true;
+ angle=0;
+
+ document.getElementById("electrons").value=8;
+ document.getElementById("speed").value=5;
+ document.getElementById("zoom").value=100;
+ document.getElementById("orbit").value=100;
+
+ document.getElementById("play").textContent="❚❚ Pause";
+ document.getElementById("rotate").textContent="🌐 Rotation ON";
+ document.getElementById("labels").textContent="🏷 Labels ON";
+
+ info("সব সেটিংস Reset হয়েছে।");
+};
+
+document.getElementById("fullscreen").onclick=()=>{
+ if(!document.fullscreenElement){
+  document.documentElement.requestFullscreen?.();
+ }else{
+  document.exitFullscreen?.();
+ }
+};
+
+draw();
+</script>
+
+</body>
+</html>
